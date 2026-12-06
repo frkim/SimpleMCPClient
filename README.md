@@ -18,6 +18,42 @@ Simple MCP Client is a lightweight .NET 10 application for exploring and exercis
 
 The web UI and its request handlers run together in one ASP.NET Core process; there is no separate API service. In production, the web proxy accepts only HTTPS MCP endpoints whose exact host names appear in `MCP_ALLOWED_HOSTS`. Local development allows HTTP and loopback MCP servers. CLI stdio commands execute locally under the current user.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    browser["Browser: HTML / CSS / JavaScript"]
+
+    subgraph azure["Azure Container Apps environment"]
+        subgraph web["Web app: single ASP.NET Core process"]
+            handlers["Static files + /api request handlers"]
+            webCore["SimpleMcpClient.Core"]
+            handlers --> webCore
+        end
+    end
+
+    cli[".NET CLI + SimpleMcpClient.Core"]
+    remote["HTTP MCP servers"]
+    sample["Local in-memory sample MCP server"]
+    stdio["Local stdio MCP server process"]
+    registry["Azure Container Registry"]
+    insights["Application Insights"]
+    logs["Log Analytics"]
+
+    browser <-->|HTTPS: UI and API| handlers
+    webCore <-->|Streamable HTTP: HTTPS + exact host allowlist| remote
+    webCore <-->|Streamable HTTP: local development only| sample
+    cli <-->|Streamable HTTP| remote
+    cli <-->|Streamable HTTP| sample
+    cli <-->|stdio: child process| stdio
+    registry -.->|Image pull: managed identity with AcrPull| web
+    handlers -.->|Telemetry| insights
+    azure -.->|Container logs| logs
+    insights -.->|Workspace-backed telemetry| logs
+```
+
+The web app can also run locally or in Docker; the Azure boundary shows its production hosting. The web API requires `WEB_AUTH_TOKEN` outside development and uses HTTP MCP connections only. The CLI runs independently and supports both HTTP and stdio; the sample server can also run as its stdio child process. Application state and MCP credentials stay in memory, with no application database or persistent credential store.
+
 ## Run locally
 
 Prerequisite: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
