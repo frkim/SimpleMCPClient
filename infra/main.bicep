@@ -29,8 +29,14 @@ param image string
 param mcpAllowedHosts string = ''
 
 @secure()
-@description('Shared token required to access the hosted web API.')
-param webAuthToken string
+@description('Client secret for the single-tenant Microsoft Entra app registration used by Container Apps authentication.')
+param entraClientSecret string
+
+@description('Client ID of the single-tenant Microsoft Entra app registration.')
+param entraClientId string
+
+@description('Tenant ID of the Microsoft Entra directory allowed to sign in.')
+param entraTenantId string
 
 @description('Create the web application after the image has been pushed.')
 param deployApplication bool = false
@@ -146,8 +152,8 @@ resource containerApp 'Microsoft.App/containerApps@2026-07-01' = if (deployAppli
       activeRevisionsMode: 'Single'
       secrets: [
         {
-          name: 'web-auth-token'
-          value: webAuthToken
+          name: 'entra-client-secret'
+          value: entraClientSecret
         }
       ]
       ingress: {
@@ -182,8 +188,8 @@ resource containerApp 'Microsoft.App/containerApps@2026-07-01' = if (deployAppli
               value: insights.properties.ConnectionString
             }
             {
-              name: 'WEB_AUTH_TOKEN'
-              secretRef: 'web-auth-token'
+              name: 'ENTRA_CLIENT_SECRET'
+              secretRef: 'entra-client-secret'
             }
           ]
           probes: [
@@ -217,6 +223,35 @@ resource containerApp 'Microsoft.App/containerApps@2026-07-01' = if (deployAppli
   dependsOn: [
     pullRole
   ]
+}
+
+resource containerAppAuth 'Microsoft.App/containerApps/authConfigs@2026-01-01' = if (deployApplication) {
+  name: 'current'
+  parent: containerApp
+  properties: {
+    platform: {
+      enabled: true
+    }
+    globalValidation: {
+      unauthenticatedClientAction: 'RedirectToLoginPage'
+      redirectToProvider: 'azureactivedirectory'
+    }
+    identityProviders: {
+      azureActiveDirectory: {
+        enabled: true
+        registration: {
+          clientId: entraClientId
+          clientSecretSettingName: 'ENTRA_CLIENT_SECRET'
+          openIdIssuer: '${environment().authentication.loginEndpoint}${entraTenantId}/v2.0'
+        }
+        validation: {
+          allowedAudiences: [
+            entraClientId
+          ]
+        }
+      }
+    }
+  }
 }
 
 output registryName string = registry.name

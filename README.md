@@ -81,34 +81,41 @@ The smoke-test application starts the in-memory sample server and verifies HTTP 
 
 ```bash
 docker build -t simplemcpclient .
-: "${WEB_AUTH_TOKEN:?Set a strong random token}"
 docker run --rm -p 8080:8080 \
+  -e ASPNETCORE_ENVIRONMENT=Development \
   -e MCP_ALLOWED_HOSTS=mcp.example.com \
-  -e WEB_AUTH_TOKEN="$WEB_AUTH_TOKEN" \
   simplemcpclient
 ```
 
-The container runs as the non-root .NET `app` user. Set `MCP_ALLOWED_HOSTS` to a comma-separated list of exact MCP host names; omit schemes and paths. The production web proxy rejects all destinations that are not in this allowlist.
+The container runs as the non-root .NET `app` user. This example uses Development mode for local testing. Set `MCP_ALLOWED_HOSTS` to a comma-separated list of exact MCP host names; omit schemes and paths. The production web proxy rejects all destinations that are not in this allowlist.
 
 ## Deploy to Azure Container Apps
 
-The `deploy` workflow provisions a Consumption ACA environment, a Basic Azure Container Registry, a user-assigned managed identity, Log Analytics, and Application Insights. The identity is granted `AcrPull`; the app scales from zero to two replicas and exposes liveness/readiness probes. The CI workflow lints and compiles Bicep on every pull request. Deployments run from `main` or by manual dispatch and use the `production` GitHub environment.
+The `deploy` workflow provisions a Consumption ACA environment, a Basic Azure Container Registry, a user-assigned managed identity, Log Analytics, and Application Insights. The identity is granted `AcrPull`; the app scales from zero to two replicas and exposes liveness/readiness probes. Azure Container Apps authentication signs users in with Microsoft Entra ID before they reach the app; the API also requires the Entra principal header injected by the platform. No shared app access token is required. The CI workflow lints and compiles Bicep on every pull request. Deployments run from `main` or by manual dispatch and use the `production` GitHub environment.
 
-Configure these GitHub Actions settings:
+Create a Microsoft Entra app registration for **accounts in this organizational directory only**. Configure it for web sign-in, and add this redirect URI after the first deployment reports the Container App URL:
+
+```text
+https://<container-app-fqdn>/.auth/login/aad/callback
+```
+
+In the app registration's Authentication settings, enable ID tokens. Set the following GitHub Actions variables and secret on the `production` environment:
 
 | Setting | Type | Purpose |
 | --- | --- | --- |
 | `AZURE_CREDENTIALS` | Secret | Azure service-principal JSON containing `clientId`, `clientSecret`, `subscriptionId`, and `tenantId` |
-| `WEB_AUTH_TOKEN` | Secret | Strong random token required to access the hosted web API |
+| `ENTRA_CLIENT_SECRET` | Secret | Client secret for the single-tenant Entra app registration |
+| `ENTRA_CLIENT_ID` | Variable | Application (client) ID of the Entra app registration |
+| `ENTRA_TENANT_ID` | Variable | Directory (tenant) ID of the Entra tenant |
 | `AZURE_RESOURCE_GROUP` | Variable | Resource group for the app, for example `rg-simplemcpclient-prod-eastus` |
 | `AZURE_LOCATION` | Variable | Azure region, for example `eastus` |
 | `AZURE_OWNER` | Variable | Workload owner tag |
 | `AZURE_COST_CENTER` | Variable | Cost-center tag |
 | `MCP_ALLOWED_HOSTS` | Variable | Comma-separated MCP host allowlist; configure before enabling user connections |
 
-Enter the `WEB_AUTH_TOKEN` value in the app's **App access token** field when connecting. Use a strong random value and share it only with authorized users. Grant the deployment service principal permissions to create the resource group, deploy its resources and perform the ACR build. Configure required reviewers on the `production` GitHub environment. Never commit the service-principal JSON or put it in a repository variable.
+The issuer is restricted to the configured Entra tenant. By default, any user in that tenant who can sign in to the app registration can use the app; use Entra enterprise-application assignment controls if access must be narrower. Grant the deployment service principal permissions to create the resource group, deploy its resources and perform the ACR build. Configure required reviewers on the `production` GitHub environment. Never commit the service-principal JSON or client secret, or put either in a repository variable.
 
-The Bicep template is in `infra/main.bicep`; `infra/main.bicepparam` is a development parameter file. Manual deployments must pass a secure `webAuthToken` parameter and a non-empty `mcpAllowedHosts` value. The deployment workflow first creates shared infrastructure, builds the image in ACR, validates and previews the app, then deploys it.
+The Bicep template is in `infra/main.bicep`; `infra/main.bicepparam` is a development parameter file. Manual deployments must pass `entraClientId`, `entraTenantId`, and the secure `entraClientSecret` parameter, as well as a non-empty `mcpAllowedHosts` value. The deployment workflow first creates shared infrastructure, builds the image in ACR, validates and previews the app, then deploys it.
 
 ## Repository standards
 
