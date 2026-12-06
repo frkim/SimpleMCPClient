@@ -1,7 +1,4 @@
 using SimpleMcpClient.Core;
-using System.Net.Http.Headers;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json.Nodes;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,11 +10,6 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNEC
     builder.Services.AddApplicationInsightsTelemetry();
 }
 var app = builder.Build();
-var webAuthToken = builder.Configuration["WEB_AUTH_TOKEN"];
-if (string.IsNullOrWhiteSpace(webAuthToken) && !app.Environment.IsDevelopment())
-{
-    throw new InvalidOperationException("WEB_AUTH_TOKEN must be configured outside development.");
-}
 
 app.Use(async (context, next) =>
 {
@@ -29,12 +21,11 @@ app.Use(async (context, next) =>
     try
     {
         if (context.Request.Path.StartsWithSegments("/api")
-            && !string.IsNullOrWhiteSpace(webAuthToken)
-            && !HasValidWebAuthToken(context.Request, webAuthToken))
+            && !app.Environment.IsDevelopment()
+            && string.IsNullOrWhiteSpace(context.Request.Headers["X-MS-CLIENT-PRINCIPAL-ID"]))
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            context.Response.Headers.WWWAuthenticate = "Bearer";
-            await context.Response.WriteAsJsonAsync(new { error = "Enter a valid app access token." });
+            await context.Response.WriteAsJsonAsync(new { error = "Sign in with your Microsoft Entra account to use the API." });
             return;
         }
 
@@ -119,20 +110,6 @@ app.MapPost("/api/prompts/get", async (McpRequest request, HttpContext context) 
 });
 
 app.Run();
-
-static bool HasValidWebAuthToken(HttpRequest request, string expectedToken)
-{
-    if (!AuthenticationHeaderValue.TryParse(request.Headers.Authorization, out var authorization)
-        || !string.Equals(authorization.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase)
-        || string.IsNullOrEmpty(authorization.Parameter))
-    {
-        return false;
-    }
-
-    return CryptographicOperations.FixedTimeEquals(
-        Encoding.UTF8.GetBytes(authorization.Parameter),
-        Encoding.UTF8.GetBytes(expectedToken));
-}
 
 async Task<McpClientSession> ConnectAsync(McpRequest request, CancellationToken cancellationToken)
 {

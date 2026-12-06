@@ -39,7 +39,9 @@ jobs:
       - run: az bicep build --file infra/main.bicep --stdout > /dev/null
       - name: Validate Bicep parameters
         env:
-          WEB_AUTH_TOKEN: validation-placeholder
+          ENTRA_CLIENT_ID: 00000000-0000-0000-0000-000000000001
+          ENTRA_TENANT_ID: 00000000-0000-0000-0000-000000000002
+          ENTRA_CLIENT_SECRET: validation-placeholder
         run: az bicep build-params --file infra/main.bicepparam --stdout > /dev/null
 
   deploy:
@@ -60,7 +62,9 @@ jobs:
       OWNER: ${{ vars.AZURE_OWNER }}
       COST_CENTER: ${{ vars.AZURE_COST_CENTER }}
       MCP_ALLOWED_HOSTS: ${{ vars.MCP_ALLOWED_HOSTS }}
-      WEB_AUTH_TOKEN: ${{ secrets.WEB_AUTH_TOKEN }}
+      ENTRA_CLIENT_ID: ${{ vars.ENTRA_CLIENT_ID }}
+      ENTRA_TENANT_ID: ${{ vars.ENTRA_TENANT_ID }}
+      ENTRA_CLIENT_SECRET: ${{ secrets.ENTRA_CLIENT_SECRET }}
       IMAGE_TAG: ${{ github.sha }}
       ENVIRONMENT_NAME: prod
     steps:
@@ -70,7 +74,7 @@ jobs:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
       - name: Validate deployment configuration
         run: |
-          for name in RESOURCE_GROUP AZURE_LOCATION OWNER COST_CENTER MCP_ALLOWED_HOSTS WEB_AUTH_TOKEN; do
+          for name in RESOURCE_GROUP AZURE_LOCATION OWNER COST_CENTER MCP_ALLOWED_HOSTS ENTRA_CLIENT_ID ENTRA_TENANT_ID ENTRA_CLIENT_SECRET; do
             if [ -z "${!name}" ]; then
               echo "::error::$name must be configured for deployment."
               exit 1
@@ -122,7 +126,9 @@ jobs:
               environmentName="$ENVIRONMENT_NAME" \
               owner="$OWNER" costCenter="$COST_CENTER" \
               mcpAllowedHosts="$MCP_ALLOWED_HOSTS" \
-              webAuthToken="$WEB_AUTH_TOKEN" \
+              entraClientId="$ENTRA_CLIENT_ID" \
+              entraTenantId="$ENTRA_TENANT_ID" \
+              entraClientSecret="$ENTRA_CLIENT_SECRET" \
               deployApplication=false
           az deployment group what-if \
             --resource-group "$RESOURCE_GROUP" \
@@ -132,7 +138,9 @@ jobs:
               environmentName="$ENVIRONMENT_NAME" \
               owner="$OWNER" costCenter="$COST_CENTER" \
               mcpAllowedHosts="$MCP_ALLOWED_HOSTS" \
-              webAuthToken="$WEB_AUTH_TOKEN" \
+              entraClientId="$ENTRA_CLIENT_ID" \
+              entraTenantId="$ENTRA_TENANT_ID" \
+              entraClientSecret="$ENTRA_CLIENT_SECRET" \
               deployApplication=false
       - name: Deploy infrastructure
         run: |
@@ -145,7 +153,9 @@ jobs:
               environmentName="$ENVIRONMENT_NAME" \
               owner="$OWNER" costCenter="$COST_CENTER" \
               mcpAllowedHosts="$MCP_ALLOWED_HOSTS" \
-              webAuthToken="$WEB_AUTH_TOKEN" \
+              entraClientId="$ENTRA_CLIENT_ID" \
+              entraTenantId="$ENTRA_TENANT_ID" \
+              entraClientSecret="$ENTRA_CLIENT_SECRET" \
               deployApplication=false
       - name: Wait for registry pull role
         run: |
@@ -194,7 +204,9 @@ jobs:
               environmentName="$ENVIRONMENT_NAME" \
               owner="$OWNER" costCenter="$COST_CENTER" \
               mcpAllowedHosts="$MCP_ALLOWED_HOSTS" \
-              webAuthToken="$WEB_AUTH_TOKEN" \
+              entraClientId="$ENTRA_CLIENT_ID" \
+              entraTenantId="$ENTRA_TENANT_ID" \
+              entraClientSecret="$ENTRA_CLIENT_SECRET" \
               image="$IMAGE" deployApplication=true
           az deployment group what-if \
             --resource-group "$RESOURCE_GROUP" \
@@ -204,7 +216,9 @@ jobs:
               environmentName="$ENVIRONMENT_NAME" \
               owner="$OWNER" costCenter="$COST_CENTER" \
               mcpAllowedHosts="$MCP_ALLOWED_HOSTS" \
-              webAuthToken="$WEB_AUTH_TOKEN" \
+              entraClientId="$ENTRA_CLIENT_ID" \
+              entraTenantId="$ENTRA_TENANT_ID" \
+              entraClientSecret="$ENTRA_CLIENT_SECRET" \
               image="$IMAGE" deployApplication=true
       - name: Deploy the web application
         env:
@@ -219,7 +233,9 @@ jobs:
               environmentName="$ENVIRONMENT_NAME" \
               owner="$OWNER" costCenter="$COST_CENTER" \
               mcpAllowedHosts="$MCP_ALLOWED_HOSTS" \
-              webAuthToken="$WEB_AUTH_TOKEN" \
+              entraClientId="$ENTRA_CLIENT_ID" \
+              entraTenantId="$ENTRA_TENANT_ID" \
+              entraClientSecret="$ENTRA_CLIENT_SECRET" \
               image="$IMAGE" deployApplication=true
       - name: Report application URL
         run: |
