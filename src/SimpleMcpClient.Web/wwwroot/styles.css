@@ -182,3 +182,112 @@ footer a:hover { color: var(--blue); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+:root {
+  --page: #f5f7fc;
+  --surface: #fff;
+  --surface-soft: #f8f9fd;
+  --ink: #171d31;
+  --muted: #707990;
+  --line: #e5e9f2;
+  --blue: #4b5fe1;
+  --blue-dark: #394dc8;
+  --blue-tint: #eef0ff;
+  --shadow: 0 16px 48px rgb(34 48 94 / 7%);
+}
+
+[data-theme="dark"] {
+  --page: #111522;
+  --surface: #191f2e;
+  --surface-soft: #202638;
+  --ink: #f1f3fc;
+  --muted: #a4aec5;
+  --line: #30394f;
+  --blue: #91a0ff;
+  --blue-dark: #a8b3ff;
+  --blue-tint: #282f50;
+  --shadow: 0 18px 48px rgb(0 0 0 / 22%);
+}
+
+html { scroll-behavior: smooth; }
+body {
+  background:
+    radial-gradient(ellipse at 50% -18%, color-mix(in srgb, var(--blue) 9%, transparent), transparent 49rem),
+    var(--page);
+  font-family: Inter, "Segoe UI", sans-serif;
+}
+.shell { max-width: 1240px; }
+.topbar { height: 74px; }
+.brand-mark { border-radius: 10px; }
+.icon-button, .quiet-button, .page-button, .small-button, .tab, .primary-button {
+  transition: color .16s ease, background .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+.icon-button:hover { color: var(--blue); border-color: color-mix(in srgb, var(--blue) 40%, var(--line)); }
+.icon-button:focus-visible, .quiet-button:focus-visible, .page-button:focus-visible,
+.small-button:focus-visible, .tab:focus-visible, .primary-button:focus-visible,
+.sort-button:focus-visible, footer a:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--blue) 40%, transparent);
+  outline-offset: 3px;
+}
+.hero { min-height: 300px; padding-right: 35px; padding-left: 35px; }
+h1 { letter-spacing: -3px; }
+.hero-art { margin-right: 45px; }
+.connect-card {
+  padding: 26px 29px 20px;
+  border-radius: 16px;
+  box-shadow: 0 18px 55px rgb(34 48 94 / 8%);
+}
+.connect-heading h2 { font-size: 18px; }
+.connect-form { gap: 14px; margin-top: 23px; }
+.connect-form input, .search-wrap, .action-form textarea {
+  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+.connect-form input:hover, .search-wrap:hover, .action-form textarea:hover { border-color: color-mix(in srgb, var(--blue) 32%, var(--line)); }
+.primary-button { box-shadow: 0 5px 13px color-mix(in srgb, var(--blue) 22%, transparent); }
+.primary-button:hover { box-shadow: 0 8px 18px color-mix(in srgb, var(--blue) 28%, transparent); }
+.workspace { margin-top: 58px; }
+.workspace-heading { margin-bottom: 22px; }
+.workspace-heading h2 { font-size: 25px; }
+.tab-bar {
+  gap: 30px;
+  padding: 0 19px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 13px 13px 0 0;
+}
+.tab { height: 50px; }
+.explorer-card {
+  padding: 0 22px 16px;
+  border-radius: 0 0 13px 13px;
+}
+.explorer-toolbar { min-height: 70px; }
+.search-wrap { max-width: 390px; height: 38px; border-radius: 8px; }
+th { padding-top: 13px; padding-bottom: 13px; }
+td { padding-top: 16px; padding-bottom: 16px; }
+tbody tr { transition: background .14s ease; }
+tbody tr:hover { background: color-mix(in srgb, var(--blue) 3%, var(--surface)); }
+.small-button { padding: 7px 11px; }
+.small-button:hover { color: white; background: var(--blue); filter: none; transform: translateY(-1px); }
+.item-list { gap: 12px; padding-top: 7px; }
+.item-card { padding: 17px; transition: border-color .16s ease, transform .16s ease, box-shadow .16s ease; }
+.item-card:hover {
+  border-color: color-mix(in srgb, var(--blue) 35%, var(--line));
+  box-shadow: 0 7px 20px color-mix(in srgb, var(--blue) 7%, transparent);
+  transform: translateY(-2px);
+}
+.action-panel { border-radius: 14px; }
+footer { margin-top: 54px; }
+
+@media (max-width: 760px) {
+  .hero { padding-right: 3px; }
+  .connect-card { padding: 22px; }
+}
+@media (max-width: 520px) {
+  .hero { padding-right: 3px; }
+  .connect-card { padding: 18px; }
+  .workspace { margin-top: 42px; }
+  .tab-bar { gap: 14px; padding-right: 10px; padding-left: 10px; }
+  .tab { gap: 5px; }
+  .explorer-card { padding-right: 13px; padding-left: 13px; }
+}
