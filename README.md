@@ -10,6 +10,7 @@ Simple MCP Client is a lightweight .NET 10 application for exploring and exercis
 - Discover and browse tools, resources, and prompts.
 - Call tools, read resources, and render prompts with JSON arguments.
 - Search, sort, and paginate capability lists in the web UI.
+- View responses as a table (with per-row field details), syntax-highlighted pretty JSON, or the raw payload.
 - Send an optional bearer token; credentials are held only in the current page/session and are never persisted.
 - Require Microsoft Entra sign-in by default, with opt-in anonymous access to allowlisted MCP servers.
 - Light/dark theme follows the operating-system preference and remembers the theme choice.
