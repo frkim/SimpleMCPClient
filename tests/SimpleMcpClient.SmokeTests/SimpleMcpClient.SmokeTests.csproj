@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\SimpleMcpClient.Core\SimpleMcpClient.Core.csproj" />
     <ProjectReference Include="..\..\samples\SimpleMcpClient.SampleServer\SimpleMcpClient.SampleServer.csproj" />
+    <ProjectReference Include="..\..\src\SimpleMcpClient.Web\SimpleMcpClient.Web.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

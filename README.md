@@ -11,12 +11,14 @@ Simple MCP Client is a lightweight .NET 10 application for exploring and exercis
 - Call tools, read resources, and render prompts with JSON arguments.
 - Search, sort, and paginate capability lists in the web UI.
 - Send an optional bearer token; credentials are held only in the current page/session and are never persisted.
-- Protect hosted API requests with a deployment access token; the token is never persisted.
+- Require Microsoft Entra sign-in by default, with opt-in anonymous access to allowlisted MCP servers.
 - Light/dark theme follows the operating-system preference and remembers the theme choice.
 - Run locally, in a container, or on Azure Container Apps (ACA).
 - Azure infrastructure is defined in Bicep; all workload state remains in memory.
 
 The web UI and its request handlers run together in one ASP.NET Core process; there is no separate API service. In production, the web proxy accepts only HTTPS MCP endpoints whose exact host names appear in `MCP_ALLOWED_HOSTS`. Local development allows HTTP and loopback MCP servers. CLI stdio commands execute locally under the current user.
+
+The client initializes with MCP protocol version `2025-11-25` and uses the server-negotiated version on subsequent HTTP requests.
 
 ## Architecture
 
@@ -52,7 +54,7 @@ flowchart LR
     insights -.->|Workspace-backed telemetry| logs
 ```
 
-The web app can also run locally or in Docker; the Azure boundary shows its production hosting. The hosted web API requires Microsoft Entra sign-in and uses HTTP MCP connections only. The CLI runs independently and supports both HTTP and stdio; the sample server can also run as its stdio child process. Application state and MCP credentials stay in memory, with no application database or persistent credential store.
+The web app can also run locally or in Docker; the Azure boundary shows its production hosting. The hosted web API requires Microsoft Entra sign-in by default and uses HTTP MCP connections only. The CLI runs independently and supports both HTTP and stdio; the sample server can also run as its stdio child process. Application state and MCP credentials stay in memory, with no application database or persistent credential store.
 
 ## Run locally
 
@@ -129,7 +131,13 @@ The container runs as the non-root .NET `app` user. This example uses Developmen
 
 The `deploy` job provisions a Consumption ACA environment, a Basic Azure Container Registry, a user-assigned managed identity, Log Analytics, and Application Insights. The identity is granted `AcrPull`; the app scales from zero to two replicas and exposes liveness/readiness probes. The CI workflow lints and compiles Bicep on every pull request. Deployments run from `main` or by manual dispatch and use the `production` GitHub environment. To deploy a non-main ref, select it when manually running the workflow and explicitly enable `deploy_from_ref`.
 
-Azure Container Apps authentication signs users in with Microsoft Entra ID before they reach the app. The API also requires the Entra principal header injected by the platform. No shared app access token is required.
+By default, Azure Container Apps authentication signs users in with Microsoft Entra ID before they reach the app. The API also requires the Entra principal header injected by the platform. No shared app access token is required. Development mode retains its local authentication bypass.
+
+To opt in to anonymous use, set the `production` GitHub environment variable `MCP_REQUIRE_AUTHENTICATION` to `false` and redeploy. The Bicep parameter `requireEntraAuthentication` defaults to `true` and controls both the application's `MCP_REQUIRE_AUTHENTICATION` setting and the platform's unauthenticated-client action (`RedirectToLoginPage` or `AllowAnonymous`). The authentication platform, Entra provider, and client secret remain configured; optional sign-in is still available at `/.auth/login/aad`.
+
+Anonymous mode makes the app a public proxy to **only the exact hosts in `MCP_ALLOWED_HOSTS`**, not to arbitrary MCP servers. HTTPS, host allowlisting, and private-network protections remain mandatory in production. Review the allowlist and upstream permissions before enabling it. App sign-in is independent of upstream MCP authentication: an anonymous upstream such as NovaLab needs no bearer token, while a protected upstream still requires its own bearer token whether or not the visitor signs in to this app. Tokens and MCP session state remain in memory only, with no persistent credential or application-data storage.
+
+The authentication configuration references the Container App secret named `entra-client-secret`, not an environment-variable name. The secret is used by the platform and is not exposed to the application process. If the UI loads but the API asks you to sign in and `/.auth/login/aad` returns 404, check the application deployment for `AuthConfigSecretRefNotFound`; the app can be updated even when deployment of its authentication configuration fails.
 
 Create a Microsoft Entra app registration for **accounts in this organizational directory only**. Configure it for web sign-in, and add this redirect URI after the first deployment reports the Container App URL:
 
@@ -151,13 +159,14 @@ In the app registration's Authentication settings, enable ID tokens. Set the fol
 | `AZURE_TENANT_ID` | Variable | Optional expected tenant ID; configure together with `AZURE_SUBSCRIPTION_ID` |
 | `AZURE_OWNER` | Variable | Workload owner tag |
 | `AZURE_COST_CENTER` | Variable | Cost-center tag |
-| `MCP_ALLOWED_HOSTS` | Variable | Comma-separated MCP host allowlist; configure before enabling user connections |
+| `MCP_ALLOWED_HOSTS` | Variable | Comma-separated MCP host allowlist; configure before enabling user connections. For the NovaLab read-only ITSM endpoint, include `novalabmcp-prod-web.redmoss-257fdb6e.swedencentral.azurecontainerapps.io` |
+| `MCP_REQUIRE_AUTHENTICATION` | Variable | Defaults to `true`; set to `false` to explicitly allow anonymous visitors to use allowlisted MCP servers |
 
-The issuer is restricted to the configured Entra tenant. By default, any user in that tenant who can sign in to the app registration can use the app; use Entra enterprise-application assignment controls if access must be narrower.
+When sign-in is used, the issuer is restricted to the configured Entra tenant. By default, any user in that tenant who can sign in to the app registration can use the app; use Entra enterprise-application assignment controls if access must be narrower. These assignment controls do not restrict anonymous visitors when anonymous mode is enabled.
 
 When the expected subscription and tenant are configured, the workflow checks them against the deployment credentials before provisioning. Grant the deployment service principal permissions to create the resource group, deploy its resources, assign the `AcrPull` role, and perform the ACR build. Configure required reviewers and branch restrictions on the `production` GitHub environment. Never commit the service-principal JSON or client secret, or put either in a repository variable.
 
-The Bicep template is in `infra/main.bicep`. Its parameter file, `infra/main.bicepparam`, reads `ENTRA_CLIENT_ID`, `ENTRA_TENANT_ID`, and `ENTRA_CLIENT_SECRET` from the environment. Manual deployments must supply these values and a non-empty `mcpAllowedHosts` value. Do not write compiled parameter files containing the client secret to disk. The deployment workflow first creates shared infrastructure, builds the image in ACR, validates and previews the app, then deploys it.
+The Bicep template is in `infra/main.bicep`. Its parameter file, `infra/main.bicepparam`, reads `ENTRA_CLIENT_ID`, `ENTRA_TENANT_ID`, and `ENTRA_CLIENT_SECRET` from the environment, plus `MCP_REQUIRE_AUTHENTICATION` as a boolean (default `true`). Every workflow validation, preview, and deployment uses this parameter file and the same deployment environment. Manual deployments must supply the Entra values even in anonymous mode and a non-empty `mcpAllowedHosts` value. Do not write compiled parameter files containing the client secret to disk. The deployment workflow first creates shared infrastructure, builds the image in ACR, validates and previews the app, then deploys it.
 
 ## Repository standards
 

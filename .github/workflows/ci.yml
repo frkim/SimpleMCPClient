@@ -62,6 +62,7 @@ jobs:
       OWNER: ${{ vars.AZURE_OWNER }}
       COST_CENTER: ${{ vars.AZURE_COST_CENTER }}
       MCP_ALLOWED_HOSTS: ${{ vars.MCP_ALLOWED_HOSTS }}
+      MCP_REQUIRE_AUTHENTICATION: ${{ vars.MCP_REQUIRE_AUTHENTICATION || 'true' }}
       ENTRA_CLIENT_ID: ${{ vars.ENTRA_CLIENT_ID }}
       ENTRA_TENANT_ID: ${{ vars.ENTRA_TENANT_ID }}
       ENTRA_CLIENT_SECRET: ${{ secrets.ENTRA_CLIENT_SECRET }}
@@ -80,6 +81,13 @@ jobs:
               exit 1
             fi
           done
+          case "$MCP_REQUIRE_AUTHENTICATION" in
+            true|false) ;;
+            *)
+              echo "::error::MCP_REQUIRE_AUTHENTICATION must be true or false."
+              exit 1
+              ;;
+          esac
           if [ -n "$AZURE_SUBSCRIPTION_ID" ] || [ -n "$AZURE_TENANT_ID" ]; then
             account_id="$(az account show --query id --output tsv)"
             tenant_id="$(az account show --query tenantId --output tsv)"
