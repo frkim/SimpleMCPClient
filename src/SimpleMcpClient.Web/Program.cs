@@ -1,4 +1,5 @@
 using SimpleMcpClient.Core;
+using SimpleMcpClient.Web;
 using System.Text.Json.Nodes;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -20,15 +21,6 @@ app.Use(async (context, next) =>
 
     try
     {
-        if (context.Request.Path.StartsWithSegments("/api")
-            && !app.Environment.IsDevelopment()
-            && string.IsNullOrWhiteSpace(context.Request.Headers["X-MS-CLIENT-PRINCIPAL-ID"]))
-        {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            await context.Response.WriteAsJsonAsync(new { error = "Sign in with your Microsoft Entra account to use the API." });
-            return;
-        }
-
         await next();
     }
     catch (Exception exception)
@@ -53,6 +45,7 @@ app.Use(async (context, next) =>
     }
 });
 
+app.UseMiddleware<McpAuthenticationMiddleware>();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));

@@ -28,6 +28,9 @@ param image string
 @description('Comma-separated exact MCP host names allowed by the web proxy.')
 param mcpAllowedHosts string = ''
 
+@description('Require Microsoft Entra sign-in; false explicitly allows anonymous use of allowlisted MCP servers.')
+param requireEntraAuthentication bool = true
+
 @secure()
 @description('Client secret for the single-tenant Microsoft Entra app registration used by Container Apps authentication.')
 param entraClientSecret string
@@ -56,6 +59,7 @@ var environmentResourceName = 'cae-${workloadName}-${environmentName}'
 var workspaceName = 'log-${workloadName}-${environmentName}'
 var insightsName = 'appi-${workloadName}-${environmentName}'
 var acrPullRoleId = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
+var entraClientSecretName = 'entra-client-secret'
 
 resource workspace 'Microsoft.OperationalInsights/workspaces@2025-07-01' = {
   name: workspaceName
@@ -150,7 +154,7 @@ resource containerApp 'Microsoft.App/containerApps@2026-07-01' = if (deployAppli
       activeRevisionsMode: 'Single'
       secrets: [
         {
-          name: 'entra-client-secret'
+          name: entraClientSecretName
           value: entraClientSecret
         }
       ]
@@ -182,12 +186,12 @@ resource containerApp 'Microsoft.App/containerApps@2026-07-01' = if (deployAppli
               value: mcpAllowedHosts
             }
             {
-              name: 'APPLICATIONINSIGHTS_CONNECTION_STRING'
-              value: insights.properties.ConnectionString
+              name: 'MCP_REQUIRE_AUTHENTICATION'
+              value: string(requireEntraAuthentication)
             }
             {
-              name: 'ENTRA_CLIENT_SECRET'
-              secretRef: 'entra-client-secret'
+              name: 'APPLICATIONINSIGHTS_CONNECTION_STRING'
+              value: insights.properties.ConnectionString
             }
           ]
           probes: [
@@ -231,7 +235,7 @@ resource containerAppAuth 'Microsoft.App/containerApps/authConfigs@2026-01-01' =
       enabled: true
     }
     globalValidation: {
-      unauthenticatedClientAction: 'RedirectToLoginPage'
+      unauthenticatedClientAction: requireEntraAuthentication ? 'RedirectToLoginPage' : 'AllowAnonymous'
       redirectToProvider: 'azureactivedirectory'
     }
     identityProviders: {
@@ -239,7 +243,7 @@ resource containerAppAuth 'Microsoft.App/containerApps/authConfigs@2026-01-01' =
         enabled: true
         registration: {
           clientId: entraClientId
-          clientSecretSettingName: 'ENTRA_CLIENT_SECRET'
+          clientSecretSettingName: entraClientSecretName
           openIdIssuer: '${environment().authentication.loginEndpoint}${entraTenantId}/v2.0'
         }
         validation: {

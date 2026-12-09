@@ -9,7 +9,7 @@ namespace SimpleMcpClient.Core;
 
 public sealed class McpClientSession : IAsyncDisposable
 {
-    internal const string ProtocolVersion = "2026-07-28";
+    internal const string ProtocolVersion = "2025-11-25";
     private readonly IMcpTransport _transport;
     private int _requestId;
 
