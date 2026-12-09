@@ -53,7 +53,11 @@ app.Use(async (context, next) =>
 
 app.UseMiddleware<McpAuthenticationMiddleware>();
 app.UseDefaultFiles();
-app.UseStaticFiles();
+// Revalidate with the ETag on every load so deployments are picked up immediately.
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = "no-cache"
+});
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
 app.MapGet("/health/ready", () => Results.Ok(new { status = "ready" }));
 
