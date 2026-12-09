@@ -38,7 +38,13 @@ app.Use(async (context, next) =>
                 : StatusCodes.Status502BadGateway;
             await context.Response.WriteAsJsonAsync(new
             {
-                error = exception is ArgumentException ? exception.Message : "The MCP request failed.",
+                error = exception switch
+                {
+                    ArgumentException => exception.Message,
+                    McpProtocolException => $"The MCP server reported: {Truncate(exception.Message, 300)}",
+                    HttpRequestException => "Could not reach the MCP server. Check the endpoint URL and that the server is running.",
+                    _ => "The MCP request failed."
+                },
                 correlationId
             });
         }
@@ -118,6 +124,9 @@ async Task<McpClientSession> ConnectAsync(McpRequest request, CancellationToken 
         allowedHosts: builder.Configuration["MCP_ALLOWED_HOSTS"],
         cancellationToken);
 }
+
+static string Truncate(string value, int maxLength) =>
+    value.Length <= maxLength ? value : string.Concat(value.AsSpan(0, maxLength), "…");
 
 public sealed record McpRequest(
     string Endpoint,
