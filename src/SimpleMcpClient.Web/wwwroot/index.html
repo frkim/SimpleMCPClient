@@ -8,6 +8,7 @@
   <link rel="icon" href="data:,">
   <title>Simple MCP Client</title>
   <link rel="stylesheet" href="/styles.css">
+  <script src="/jwt.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -75,10 +76,13 @@
               <input id="endpoint" type="url" required value="http://localhost:5005/mcp" placeholder="https://your-server.example/mcp" autocomplete="url">
             </div>
           </label>
-          <label class="token-field">
-            <span>BEARER TOKEN <small>OPTIONAL</small></span>
-            <input id="token" type="password" placeholder="Paste an access token" autocomplete="off">
-          </label>
+          <div class="token-field">
+            <label for="token">BEARER TOKEN <small>OPTIONAL</small></label>
+            <div class="token-input-wrap">
+              <input id="token" type="password" placeholder="Paste an access token" autocomplete="off">
+              <button id="view-jwt" class="quiet-button" type="button" aria-haspopup="dialog">View JWT</button>
+            </div>
+          </div>
           <button id="connect-button" class="primary-button" type="submit">
             <span class="spinner" aria-hidden="true"></span><span class="button-label">Connect</span><span class="button-arrow" aria-hidden="true">→</span>
           </button>
@@ -183,6 +187,7 @@
             </div>
 
             <div id="output-error" class="output-error hidden" role="alert"></div>
+            <div id="result-jwts" class="result-jwts hidden" role="group" aria-label="JWTs found in this response"></div>
 
             <div id="output-views" class="output-views">
               <div class="segmented" role="tablist" aria-label="Response view">
@@ -236,6 +241,36 @@
       <div id="detail-fields" class="field-grid" role="tabpanel" aria-labelledby="detail-tab-fields"></div>
       <div id="detail-json-panel" class="hidden" role="tabpanel" aria-labelledby="detail-tab-json">
         <pre id="detail-json" class="code-block json"></pre>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="jwt-dialog" class="detail-dialog" aria-labelledby="jwt-title" aria-describedby="jwt-warning">
+    <div class="dialog-inner">
+      <div class="dialog-header">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-line"></span> TOKEN INSPECTOR</div>
+          <h3 id="jwt-title">JWT viewer</h3>
+        </div>
+        <button id="jwt-close" class="icon-button" type="button" aria-label="Close JWT viewer">&#10005;</button>
+      </div>
+      <p id="jwt-warning" class="jwt-warning">Decoded locally in your browser. Signature not verified; claims are untrusted. Token contents are sensitive.</p>
+      <div id="jwt-error" class="output-error hidden" role="alert"></div>
+      <div id="jwt-tabs" class="segmented" role="tablist" aria-label="JWT view">
+        <button class="segment active" id="jwt-tab-decoded" type="button" role="tab" aria-selected="true" aria-controls="jwt-decoded" data-jwt-view="decoded">Decoded</button>
+        <button class="segment" id="jwt-tab-pretty" type="button" role="tab" aria-selected="false" aria-controls="jwt-pretty" data-jwt-view="pretty" tabindex="-1">Pretty JSON</button>
+        <button class="segment" id="jwt-tab-raw" type="button" role="tab" aria-selected="false" aria-controls="jwt-raw" data-jwt-view="raw" tabindex="-1">Raw</button>
+        <span class="segment-indicator" aria-hidden="true"></span>
+      </div>
+      <div id="jwt-decoded" class="jwt-decoded" role="tabpanel" aria-labelledby="jwt-tab-decoded"></div>
+      <div id="jwt-pretty" class="hidden" role="tabpanel" aria-labelledby="jwt-tab-pretty">
+        <pre id="jwt-json" class="code-block json"></pre>
+      </div>
+      <div id="jwt-raw" class="hidden" role="tabpanel" aria-labelledby="jwt-tab-raw">
+        <label class="field">
+          <span class="field-label">Encoded JWT</span>
+          <textarea id="jwt-token" class="field-input" rows="8" readonly spellcheck="false" autocomplete="off"></textarea>
+        </label>
       </div>
     </div>
   </dialog>

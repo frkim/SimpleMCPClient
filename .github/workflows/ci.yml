@@ -31,6 +31,7 @@ jobs:
       - run: dotnet format SimpleMcpClient.slnx --verify-no-changes --no-restore
       - run: dotnet build SimpleMcpClient.slnx --configuration Release --no-restore -warnaserror
       - run: dotnet run --project tests/SimpleMcpClient.SmokeTests/SimpleMcpClient.SmokeTests.csproj --configuration Release --no-build
+      - run: node --test tests/jwt.test.cjs
       - run: docker build --tag simplemcpclient:ci .
       - run: az bicep install
       - run: az bicep lint --file infra/resource-group.bicep

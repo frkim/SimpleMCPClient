@@ -12,6 +12,7 @@ Simple MCP Client is a lightweight .NET 10 application for exploring and exercis
 - Search, sort, and paginate capability lists in the web UI.
 - View responses as a table (with per-row field details), syntax-highlighted pretty JSON, or the raw payload.
 - Send an optional bearer token; credentials are held only in the current page/session and are never persisted.
+- Inspect JWTs from the entry point next to the bearer token or detected response tokens, using read-only **Decoded** fields, **Pretty JSON**, and **Raw** tabs. Decoding happens only in the browser, without signature verification or persistence.
 - Require Microsoft Entra sign-in by default, with opt-in anonymous access to allowlisted MCP servers.
 - Light/dark theme follows the operating-system preference and remembers the theme choice.
 - Run locally, in a container, or on Azure Container Apps (ACA).
@@ -112,9 +113,12 @@ Set `MCP_AUTH_TOKEN` in the CLI environment to send an `Authorization: Bearer` h
 dotnet format SimpleMcpClient.slnx --verify-no-changes --no-restore
 dotnet build SimpleMcpClient.slnx --configuration Release -warnaserror
 dotnet run --project tests/SimpleMcpClient.SmokeTests --configuration Release
+node --test tests/jwt.test.cjs
 ```
 
 The smoke-test application starts the in-memory sample server and verifies HTTP and stdio initialization, tool discovery and invocation, resource listing and reading, prompt listing and rendering, and endpoint validation.
+
+The JWT helper tests use Node.js 18 or later and its built-in test runner; no npm packages are required.
 
 ## Container
 

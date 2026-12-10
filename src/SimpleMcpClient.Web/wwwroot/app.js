@@ -23,7 +23,8 @@ const elements = Object.fromEntries([
   "output-loading", "output-error", "output-views", "copy-button", "copy-status", "result-table",
   "pretty-content", "raw-content", "tools-count", "resources-count", "prompts-count", "empty-tools",
   "empty-resources", "empty-prompts", "detail-dialog", "detail-title", "detail-close", "detail-fields",
-  "detail-json-panel", "detail-json"
+  "detail-json-panel", "detail-json", "view-jwt", "result-jwts", "jwt-dialog", "jwt-close",
+  "jwt-error", "jwt-tabs", "jwt-decoded", "jwt-pretty", "jwt-raw", "jwt-json", "jwt-token"
 ].map(id => [id, document.getElementById(id)]));
 
 const themePreference = localStorage.getItem("theme");
@@ -75,6 +76,8 @@ elements["disconnect-button"].addEventListener("click", () => {
   Object.assign(state, { endpoint: "", bearerToken: "", tools: [], resources: [], prompts: [], selected: null, result: null });
   elements.endpoint.value = "";
   elements.token.value = "";
+  clearResultJwts();
+  clearJwt();
   setConnectionState("", "NOT CONNECTED");
   elements.workspace.classList.add("hidden");
   elements["action-panel"].classList.add("hidden");
@@ -143,6 +146,19 @@ document.querySelectorAll("[data-detail-view]").forEach(button => button.addEven
   const fields = button.dataset.detailView === "fields";
   elements["detail-fields"].classList.toggle("hidden", !fields);
   elements["detail-json-panel"].classList.toggle("hidden", fields);
+}));
+
+elements["view-jwt"].addEventListener("click", () => openJwt(elements.token.value));
+elements["jwt-close"].addEventListener("click", () => elements["jwt-dialog"].close());
+elements["jwt-dialog"].addEventListener("click", event => {
+  if (event.target === elements["jwt-dialog"]) elements["jwt-dialog"].close();
+});
+elements["jwt-dialog"].addEventListener("close", clearJwt);
+document.querySelectorAll("[data-jwt-view]").forEach(button => button.addEventListener("click", () => {
+  activateTab(button);
+  for (const view of ["decoded", "pretty", "raw"]) {
+    elements[`jwt-${view}`].classList.toggle("hidden", view !== button.dataset.jwtView);
+  }
 }));
 
 document.querySelectorAll("[role=tablist]").forEach(list => list.addEventListener("keydown", event => {
@@ -285,6 +301,7 @@ function renderItems(items, container, symbol, kind) {
 }
 
 function selectCapability(kind, item) {
+  clearResultJwts();
   state.selected = { kind, item };
   elements["action-title"].textContent = kind === "tool" ? `Run ${item.name}` : kind === "resource" ? `Read ${item.name || item.uri}` : `Get ${item.name}`;
   elements["action-description"].textContent = item.description || "Provide any required JSON arguments below.";
@@ -400,6 +417,7 @@ async function runSelected() {
 
 function showLoading() {
   state.result = null;
+  clearResultJwts();
   elements["output-panel"].classList.remove("hidden");
   elements["output-loading"].classList.remove("hidden");
   elements["output-error"].classList.add("hidden");
@@ -412,6 +430,7 @@ function showLoading() {
 
 function showError(message, label, duration) {
   state.result = null;
+  clearResultJwts();
   elements["output-panel"].classList.remove("hidden");
   elements["output-loading"].classList.add("hidden");
   elements["output-views"].classList.add("hidden");
@@ -432,6 +451,7 @@ function showResult(result, duration) {
   const toolError = isRecord(result) && result.isError === true;
   setStatus(toolError ? "warn" : "ok", toolError ? "TOOL ERROR" : "SUCCESS");
   elements["output-meta"].textContent = formatDuration(duration);
+  renderResultJwts(result);
 
   state.resultTables = resultTables(result);
   renderResultTables(state.resultTables);
@@ -537,34 +557,95 @@ function renderResultTables(tables) {
 function openDetail(row, title) {
   const dialog = elements["detail-dialog"];
   elements["detail-title"].textContent = title;
-  elements["detail-fields"].replaceChildren(...Object.entries(row).map(([key, value], index) => {
-    const field = document.createElement("label");
-    field.className = "field";
-    stagger(field, index, false);
-    const label = document.createElement("span");
-    label.className = "field-label";
-    label.append(key);
-    const type = document.createElement("span");
-    type.className = "field-type";
-    type.textContent = valueType(value);
-    label.append(type);
-    const text = displayValue(value, true);
-    const multiline = text.includes("\n") || text.length > 80;
-    const input = document.createElement(multiline ? "textarea" : "input");
-    input.className = "field-input";
-    input.readOnly = true;
-    input.spellcheck = false;
-    input.value = text;
-    if (multiline) input.rows = Math.min(12, Math.max(3, text.split("\n").length));
-    field.append(label, input);
-    return field;
-  }));
+  elements["detail-fields"].replaceChildren(...Object.entries(row).map(([key, value], index) => createField(key, value, index)));
   renderJson(elements["detail-json"], row);
   const fieldsTab = dialog.querySelector("[data-detail-view=fields]");
   fieldsTab.click();
   dialog.classList.remove("closing");
   dialog.showModal();
   requestAnimationFrame(() => moveIndicator(fieldsTab.parentElement));
+}
+
+function createField(key, value, index) {
+  const field = document.createElement("label");
+  field.className = "field";
+  stagger(field, index, false);
+  const label = document.createElement("span");
+  label.className = "field-label";
+  label.append(key);
+  const type = document.createElement("span");
+  type.className = "field-type";
+  type.textContent = valueType(value);
+  label.append(type);
+  const text = displayValue(value, true);
+  const multiline = text.includes("\n") || text.length > 80;
+  const input = document.createElement(multiline ? "textarea" : "input");
+  input.className = "field-input";
+  input.readOnly = true;
+  input.spellcheck = false;
+  input.value = text;
+  if (multiline) input.rows = Math.min(12, Math.max(3, text.split("\n").length));
+  field.append(label, input);
+  return field;
+}
+
+function openJwt(token) {
+  clearJwt();
+  try {
+    const decoded = jwt.decode(token);
+    for (const [title, value] of [["Header", decoded.header], ["Payload", decoded.payload]]) {
+      const section = document.createElement("section");
+      const heading = document.createElement("h4");
+      heading.textContent = title;
+      const fields = document.createElement("div");
+      fields.className = "field-grid";
+      fields.replaceChildren(...Object.entries(value).map(([key, claim], index) => createField(key, claim, index)));
+      if (!fields.childElementCount) fields.textContent = "No fields.";
+      section.append(heading, fields);
+      elements["jwt-decoded"].append(section);
+    }
+    renderJson(elements["jwt-json"], { header: decoded.header, payload: decoded.payload, signature: decoded.signature });
+    elements["jwt-token"].value = decoded.raw;
+    elements["jwt-tabs"].classList.remove("hidden");
+    document.getElementById("jwt-tab-decoded").click();
+  } catch (error) {
+    elements["jwt-error"].textContent = error.message;
+    elements["jwt-error"].classList.remove("hidden");
+  }
+  elements["jwt-dialog"].showModal();
+  requestAnimationFrame(() => moveIndicator(elements["jwt-tabs"]));
+}
+
+function clearJwt() {
+  elements["jwt-decoded"].replaceChildren();
+  elements["jwt-json"].replaceChildren();
+  elements["jwt-token"].value = "";
+  elements["jwt-error"].textContent = "";
+  elements["jwt-error"].classList.add("hidden");
+  elements["jwt-tabs"].classList.add("hidden");
+  for (const view of ["decoded", "pretty", "raw"]) elements[`jwt-${view}`].classList.add("hidden");
+}
+
+function clearResultJwts() {
+  elements["result-jwts"].replaceChildren();
+  elements["result-jwts"].classList.add("hidden");
+}
+
+function renderResultJwts(result) {
+  clearResultJwts();
+  const tokens = jwt.findTokens(result);
+  if (!tokens.length) return;
+  elements["result-jwts"].append("Tokens in this response:");
+  tokens.forEach((token, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "small-button";
+    button.textContent = tokens.length === 1 ? "View JWT" : `View JWT ${index + 1}`;
+    button.setAttribute("aria-haspopup", "dialog");
+    button.addEventListener("click", () => openJwt(token));
+    elements["result-jwts"].append(button);
+  });
+  elements["result-jwts"].classList.remove("hidden");
 }
 
 function closeDetail() {
